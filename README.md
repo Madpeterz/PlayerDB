@@ -46,5 +46,4 @@ Every entry is stamped with the addon version it was logged by. These files are 
 
 ## Credits
 
-Settings window look and clock handling follow WorldSatNav.
 Pushing a version tag (`2.7.1` or `v2.7.1`) publishes a GitHub release through the workflow in `.github/workflows/release.yml`.
