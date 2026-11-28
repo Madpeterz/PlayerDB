@@ -130,6 +130,11 @@ local function OnLoad()
 			runSafe(function()
 				regrades.OnGradeEnchantResult(resultCode, itemLink, oldGrade, newGrade)
 			end)
+		elseif event == "RESIDENT_HOUSING_TRADE_LIST" then
+			local a1, a2, a3, a4, a5, a6, a7, a8 = ...
+			runSafe(function()
+				forsale.OnTradeList(a1, a2, a3, a4, a5, a6, a7, a8)
+			end)
 		elseif HOUSE_SALE_EVENTS[event] then
 			local a1, a2, a3, a4, a5, a6, a7, a8 = ...
 			runSafe(function()
@@ -149,6 +154,12 @@ local function OnLoad()
 	PlayerDB.eventWindow:RegisterEvent("HOUSE_CANCEL_SELL_FAIL")
 	PlayerDB.eventWindow:RegisterEvent("HOUSE_BUY_SUCCESS")
 	PlayerDB.eventWindow:RegisterEvent("HOUSE_BUY_FAIL")
+	-- not in api.lua's event list; the client fires it when the Land For Sale window loads its list
+	-- (a refusal is logged by ForSale, the other events still register)
+	local registered, registerResult = pcall(function()
+		return PlayerDB.eventWindow:RegisterEvent("RESIDENT_HOUSING_TRADE_LIST")
+	end)
+	forsale.NoteRegistration(registered, registerResult)
 
 	for _, feature in ipairs(FEATURES) do
 		if isEnabled(feature.id) then

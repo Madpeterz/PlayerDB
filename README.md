@@ -13,7 +13,7 @@ Each feature can be switched on or off from the addon manager's settings button.
 | --- | --- | --- |
 | Players | on | Logs targeted players, raid/party members in range, and your own character (self is logged every 3 minutes). |
 | Regrades | on | Logs every regrade broadcast, with a status light for losses. |
-| ForSale | on | Logs house sale events (listing, cancelling, buying, sold). Currently raw, to confirm what the client provides. |
+| ForSale | on | Logs house sale events (listing, cancelling, buying, sold), raw for now. Also saves the Land For Sale list: every plot's building, size, price, seller and sextant, read from the list the client loads when you open the Land For Sale window (the first open after a client start sends the whole list). |
 | Inventory | off | Saves a snapshot of what your character carries shortly after load, then every 30 minutes. Click the icon to scan right away. |
 | DemoOCR | off | Hands a request to the sync app through `Demos/`. Click the icon and the addon writes your location until the sync app marks the request done. If nothing answers within 10 seconds, you get an "Enable sync app" message in chat. Sounds mark each step: a start chime, a tick every 2 seconds while waiting, and different sounds for done and failed. |
 | HouseTarget | on | When you target a house (WorldSatNav's demo test, plus the client's own "housing" kind), reads its name, owner and faction and works out where it stands. A building icon shows the state: gray when no house is targeted, blue with a map pin while it needs you to move within 6 m and walk around it, green with a tick once its location is saved. Walking a few metres while it stays targeted lets the addon sight it from several spots, which pins the point the game places the building at; if the camera maths fails, a distance fit to the building's collision shape is used instead. Pinned buildings are saved to `Houses/`. Everything known about the current target goes to `Demos/target.dat`. |
@@ -34,7 +34,7 @@ The addon writes into its own folder:
 | --- | --- |
 | `Players/` | Player entries |
 | `Regrades/` | Regrade entries |
-| `ForSale/` | Raw house sale events |
+| `ForSale/` | `events.dat`, raw house sale events; `landforsale.dat`, the Land For Sale list: one entry per plot with `kind` (building), `size` in metres, `price_gold`, `seller` and `sextant` |
 | `Inventory/` | One inventory snapshot per character |
 | `Demos/` | `request.dat` and `location.dat`, the hand-over to the sync app; `target.dat`, the house you last targeted |
 | `Houses/` | One file per located building, `<sextant hash>_<owner>.dat`, holding `sextent`, `buildingname` and `ownername` |
@@ -43,8 +43,8 @@ Every entry is stamped with the addon version it was logged by. These files are 
 
 ## Releases
 
-Pushing a version tag (`2.7.1` or `v2.7.1`) publishes a GitHub release through the workflow in `.github/workflows/release.yml`.
 
 ## Credits
 
 Settings window look and clock handling follow WorldSatNav.
+Pushing a version tag (`2.7.1` or `v2.7.1`) publishes a GitHub release through the workflow in `.github/workflows/release.yml`.
