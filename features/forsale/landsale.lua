@@ -16,33 +16,39 @@ local zonecoords = require("PlayerDB/features/forsale/zonecoords")
 -- some empty). After that the client keeps its copy and opening the window sends nothing.
 --
 -- ForSale/landforsale.dat gets one slim entry per listing: kind, size, price_gold, seller, sextant (the
--- zone fields are only used in memory, to sort, merge and convert). A burst of FULL_BURST_EVENTS or more
--- replaces the whole list (an empty event carries no zone group, so sold-out groups can only be cleared
--- that way); a smaller burst only replaces the zone groups it names. The groups are known from earlier
--- bursts this session; after a client restart a small burst can't tell which saved entries to replace,
--- so it keeps them all.
+-- zone fields are only used in memory, to sort and convert). Only a burst of FULL_BURST_EVENTS or more
+-- is written, and it replaces the whole list; a smaller burst (an update of some zone groups) is not
+-- written, so the file always holds one whole list from one load.
 local landsale = {}
 
 local FORSALE_DIR = "PlayerDB/ForSale/"
 local LISTINGS_PATH = FORSALE_DIR .. "landforsale.dat"
+-- a raw row saved when the client's rows lack the zone fields, to see what it sends instead
+local RAW_SAMPLE_PATH = FORSALE_DIR .. "landforsale_rawsample.dat"
 
 -- events closer together than this are one burst
 local BURST_MS = 2000
 -- a burst with at least this many events is the client's whole list
 local FULL_BURST_EVENTS = 10
+-- a full burst that comes out below this share of the saved plots is taken as a bad read, not a
+-- sell-out, and is not written (2026-12-01 a 45-event burst came out as 1 plot)
+local FULL_MIN_SHARE = 0.5
+-- ...when the saved list has at least this many plots
+local FULL_GUARD_MIN_SAVED = 20
+-- a full list with fewer plots than this is never written (the list normally holds 500+)
+local MIN_PLOTS = 100
 -- copper per gold
 local COPPER_PER_GOLD = 10000
 -- chat tab for the "list saved" notice (the filter WorldSatNav uses for its notices)
 local CHAT_FILTER = 4
 
 local running = false
--- zone group id -> full listings, from this session's bursts (the saved file has no zone fields)
-local knownGroups = {}
-local haveFullList = false
 -- the burst being collected: event count and zone group id -> listings
 local burst = nil
 -- bumped on every event; the save timer only runs for the newest one
 local burstId = 0
+-- the raw sample is saved once a session
+local rawSampleSaved = false
 
 local function safeCall(fn)
 	local ok, result = pcall(fn)
@@ -185,51 +191,79 @@ local function slimSaved()
 	datafiles.Write(FORSALE_DIR, LISTINGS_PATH, saved)
 end
 
--- writes a finished burst into landforsale.dat
+-- writes a finished burst into landforsale.dat, replacing the whole list; only a full burst is
+-- written, a smaller one (an update of some zone groups) leaves the file as it is
 local function saveBurst(done)
-	local full = done.events >= FULL_BURST_EVENTS
-	if full then
-		knownGroups = {}
-	end
-	for group, rows in pairs(done.groups) do
-		knownGroups[group] = rows
+	if done.events < FULL_BURST_EVENTS then
+		return
 	end
 	local listings = {}
-	for _, rows in pairs(knownGroups) do
+	for _, rows in pairs(done.groups) do
 		for _, listing in ipairs(rows) do
 			listings[#listings + 1] = listing
 		end
+	end
+	local savedCount = #readSaved()
+	if savedCount >= FULL_GUARD_MIN_SAVED and #listings < savedCount * FULL_MIN_SHARE then
+		-- far fewer plots than saved: a bad read, not a sell-out, so the saved list stays
+		api.Log:Info("[PlayerDB ForSale] full burst of " .. done.events .. " events gave " .. #listings
+			.. " plots against " .. savedCount .. " saved; kept the saved list")
+		notice("Land For Sale: list came in short (" .. #listings .. " plots), kept the saved "
+			.. savedCount .. " plots")
+		return
 	end
 	sortListings(listings)
 	local out = {}
 	for _, listing in ipairs(listings) do
 		out[#out + 1] = slim(listing)
 	end
-	if not full and not haveFullList then
-		-- no full list this session: keep what was saved before, the burst's plots on top
-		for _, listing in ipairs(readSaved()) do
-			if type(listing) == "table" then
-				out[#out + 1] = listing
-			end
-		end
-	end
-	haveFullList = haveFullList or full
 	out = dedupe(out)
+	if #out < MIN_PLOTS then
+		api.Log:Info("[PlayerDB ForSale] full burst of " .. done.events .. " events gave " .. #out
+			.. " plots, under " .. MIN_PLOTS .. "; not saved")
+		notice("Land For Sale: list came in short (" .. #out .. " plots, under " .. MIN_PLOTS
+			.. "), not saved")
+		return
+	end
 
 	datafiles.Write(FORSALE_DIR, LISTINGS_PATH, {
 		time = clock.NowText(),
 		addon_version = addoninfo.version,
-		-- "full" when this burst replaced everything, "partial" when it only updated some zone groups
-		update = full and "full" or "partial",
 		events = done.events,
 		count = #out,
 		listings = out,
 	})
-	notice("Land For Sale saved: " .. #out .. " plots (" .. (full and "full list" or "update") .. ")")
+	notice("Land For Sale saved: " .. #out .. " plots")
 end
 
--- main.lua calls this for every RESIDENT_HOUSING_TRADE_LIST event; only a1 (the listings) is used
-function landsale.OnTradeList(a1)
+-- saves one row as the client sent it (key -> type and text), with the event's other arguments
+local function saveRawSample(row, a2, a3, a4, a5)
+	if rawSampleSaved then
+		return
+	end
+	rawSampleSaved = true
+	local fields = {}
+	if type(row) == "table" then
+		for key, value in pairs(row) do
+			fields[tostring(key)] = type(value) .. ": " .. tostring(value)
+		end
+	else
+		fields.row = type(row) .. ": " .. tostring(row)
+	end
+	datafiles.Write(FORSALE_DIR, RAW_SAMPLE_PATH, {
+		time = clock.NowText(),
+		addon_version = addoninfo.version,
+		fields = fields,
+		a2 = stringOrNil(a2),
+		a3 = stringOrNil(a3),
+		a4 = stringOrNil(a4),
+		a5 = stringOrNil(a5),
+	})
+end
+
+-- main.lua calls this for every RESIDENT_HOUSING_TRADE_LIST event; a1 holds the listings, a2..a5 only
+-- go into the raw sample
+function landsale.OnTradeList(a1, a2, a3, a4, a5)
 	if not running then
 		return
 	end
@@ -239,12 +273,19 @@ function landsale.OnTradeList(a1)
 	burst.events = burst.events + 1
 	if type(a1) == "table" then
 		-- one event is one zone group's whole list, and the client may send a group twice in a burst
-		-- (Heedmar did on 2026-11-28): the later list replaces the earlier one instead of adding to it
+		-- (Heedmar did on 2026-11-28): the later list replaces the earlier one instead of adding to it.
+		-- A row without a zone group is kept under this event alone, so such events can't overwrite
+		-- each other (2026-12-01 a 45-event burst came out as 1 plot with no sextant)
 		local groups = {}
 		for _, row in pairs(a1) do
 			local listing = toListing(row)
+			if listing ~= nil and (listing.zone_group_id == nil or listing.zone_id == nil) then
+				safeCall(function()
+					saveRawSample(row, a2, a3, a4, a5)
+				end)
+			end
 			if listing ~= nil then
-				local group = listing.zone_group_id or 0
+				local group = listing.zone_group_id or ("event" .. burst.events)
 				local rows = groups[group]
 				if rows == nil then
 					rows = {}
@@ -295,8 +336,7 @@ function landsale.Stop()
 	running = false
 	burst = nil
 	burstId = burstId + 1
-	knownGroups = {}
-	haveFullList = false
+	rawSampleSaved = false
 end
 
 -- the listings file is ForSale data, emptied with the rest by logbook.ResetData
