@@ -12,7 +12,7 @@ local sound = require("PlayerDB/sound")
 local PlayerDB = {
 	name = "PlayerDB",
 	author = "Madpeter",
-	version = "3.1.1",
+	version = "3.2.0",
 	desc = "Logs players, regrades, inventory, houses"
 }
 -- stamped on every logged entry as addon_version

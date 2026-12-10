@@ -2,6 +2,7 @@
 local api = require("api")
 local logbook = require("PlayerDB/features/players/logbook")
 local statusdots = require("PlayerDB/features/players/statusdots")
+local clock = require("PlayerDB/clock")
 
 local feature = {
 	id = "players",
@@ -84,6 +85,80 @@ local function queueSelfLog(chainId, delay)
 	end)
 end
 
+-- Chat activity: anyone already logged who speaks in chat gets their last_seen moved forward.
+-- Chat comes through the ChatBus addon, which shares CHAT_MESSAGE between addons (api.On keeps
+-- one callback per event across all addons). Without ChatBus chat is not watched at all, so
+-- PlayerDB never takes CHAT_MESSAGE away from another addon.
+local CHAT_BUS_KEY = "PlayerDB"
+-- names are collected and written in one go, so busy chat costs one pass over the files
+local CHAT_FLUSH_DELAY_MS = 5 * 1000
+local chatBus = nil -- the ChatBus module while registered with it
+local chatSeen = {} -- name => last_seen text, waiting for the next flush
+local chatSeenCount = 0 -- names in chatSeen (the sandbox has no next())
+local chatFlushPending = false
+
+local function flushChatSeen()
+	if chatSeenCount == 0 then
+		return
+	end
+	local seen = chatSeen
+	chatSeen = {}
+	chatSeenCount = 0
+	runSafe(function()
+		logbook.MarkSeen(seen)
+	end)
+end
+
+local function queueChatFlush()
+	if chatFlushPending then
+		return
+	end
+	chatFlushPending = true
+	api:DoIn(CHAT_FLUSH_DELAY_MS, function()
+		chatFlushPending = false
+		flushChatSeen()
+	end)
+end
+
+-- ChatBus listener: the CHAT_MESSAGE arguments
+local function onChat(channelId, unit, isHostile, speakerName, message)
+	if not enabled or type(speakerName) ~= "string" or speakerName == "" then
+		return
+	end
+	local seen = clock.NowText()
+	if seen == nil then
+		return
+	end
+	if chatSeen[speakerName] == nil then
+		chatSeenCount = chatSeenCount + 1
+	end
+	chatSeen[speakerName] = seen
+	queueChatFlush()
+end
+
+local function startChatWatch()
+	local ok, bus = pcall(require, "ChatBus/bus")
+	if not ok or type(bus) ~= "table" or type(bus.Register) ~= "function" then
+		api.Log:Info("[PlayerDB] ChatBus not installed, chat activity is not tracked")
+		return
+	end
+	local called, registered, reason = pcall(bus.Register, CHAT_BUS_KEY, onChat)
+	if called and registered then
+		chatBus = bus
+	else
+		api.Log:Info("[PlayerDB] could not register with ChatBus: " .. tostring(called and reason or registered))
+	end
+end
+
+local function stopChatWatch()
+	if chatBus ~= nil then
+		pcall(chatBus.Unregister, CHAT_BUS_KEY)
+		chatBus = nil
+	end
+	-- write out what was collected so far instead of losing it
+	flushChatSeen()
+end
+
 -- empties this feature's logged data
 function feature.ResetData()
 	return logbook.ResetData()
@@ -99,6 +174,7 @@ function feature.Enable()
 	queueRaidScan()
 	selfLogId = selfLogId + 1
 	queueSelfLog(selfLogId, SELF_LOG_FIRST_DELAY_MS)
+	runSafe(startChatWatch)
 end
 
 function feature.Disable()
@@ -109,6 +185,7 @@ function feature.Disable()
 	-- stop pending timers
 	selfLogId = selfLogId + 1
 	raidRescanId = raidRescanId + 1
+	runSafe(stopChatWatch)
 	runSafe(statusdots.Free)
 end
 

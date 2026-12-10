@@ -673,6 +673,28 @@ function logbook.ScanRaid()
 	return members
 end
 
+-- Moves last_seen forward for players seen chatting. seen maps name => timestamp text (when
+-- their line came in). Chat only gives a name, so players not logged yet are skipped and left
+-- for a target or raid scan to add with their details. Returns how many entries were updated.
+function logbook.MarkSeen(seen)
+	local batch = newBatch()
+	local updated = 0
+	for name, seenText in pairs(seen) do
+		local path = playerPath(name)
+		local entry = findPlayer(batchList(batch, path), name)
+		-- timestamps are whole-second strings, so a longer one is always later
+		if entry ~= nil and (entry.last_seen == nil
+			or #seenText > #entry.last_seen or (#seenText == #entry.last_seen and seenText > entry.last_seen)) then
+			entry.last_seen = seenText
+			batch.dirty[path] = true
+			updated = updated + 1
+		end
+	end
+	flushBatch(batch)
+	debugLog("chat marked " .. updated .. " players seen")
+	return updated
+end
+
 -- Empties every player file and zeroes the count. Returns how many files were emptied.
 function logbook.ResetData()
 	local emptied = datafiles.Reset(PLAYERS_DIR)

@@ -11,7 +11,7 @@ Each feature can be switched on or off from the addon manager's settings button.
 
 | Feature | Default | What it does |
 | --- | --- | --- |
-| Players | on | Logs targeted players, raid/party members in range, and your own character (self is logged every 3 minutes). |
+| Players | on | Logs targeted players, raid/party members in range, and your own character (self is logged every 3 minutes). With the [ChatBus](https://github.com/Madpeterz/ChatBus) addon installed, anyone already logged who talks in chat gets their last seen time updated (written every 5 seconds); without it chat is not watched. |
 | Regrades | on | Logs every regrade broadcast, with a status light for losses. |
 | ForSale | on | Logs house sale events (listing, cancelling, buying, sold), raw for now. Also saves the Land For Sale list: every plot's building, size, price, seller and sextant, read from the list the client loads when you open the Land For Sale window (the first open after a client start sends the whole list). |
 | Inventory | off | Saves a snapshot of what your character carries shortly after load, then every 30 minutes. Click the icon to scan right away. |
