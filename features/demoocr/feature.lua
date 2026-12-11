@@ -1,7 +1,8 @@
 -- DemoOCR: hands a request to the sync app through PlayerDB/Demos/. Clicking the icon sets request.dat to
 -- status true and starts writing the player's location to location.dat (same layout as WorldSatNav's
 -- location.dat). The sync app sets request.dat back to status false when it is done; that stops the
--- location updates. If it is still true after 10 seconds, the sync app is probably not running.
+-- location updates. If it is still true after 30 seconds, the sync app is probably not running (it
+-- answers once the screenshot is saved, and a lossless encode can take several seconds on a slow PC).
 local api = require("api")
 local clock = require("PlayerDB/clock")
 local icon = require("PlayerDB/features/demoocr/icon")
@@ -19,7 +20,7 @@ local LOCATION_FILE = DEMOS_DIR .. "location.dat"
 -- both must divide WAITING_SOUND_MS and TIMEOUT_MS evenly, since run() matches them with %
 local LOCATION_INTERVAL_MS = 250
 local CHECK_INTERVAL_MS = 500
-local TIMEOUT_MS = 10 * 1000
+local TIMEOUT_MS = 30 * 1000
 local NO_SYNC_MESSAGE = "Enable sync app"
 -- chat tab the message goes to (the filter WorldSatNav uses for its notices)
 local CHAT_FILTER = 4

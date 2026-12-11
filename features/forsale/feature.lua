@@ -1,5 +1,5 @@
 -- ForSale: house sale events (listing, cancelling, buying, sold). For now it only logs them raw
--- to PlayerDB/ForSale/events.dat, to confirm what the client provides. landsale.lua saves the Land For
+-- to PlayerDB/forsale_events.dat, to confirm what the client provides. landsale.lua saves the Land For
 -- Sale list (location, price, size of every plot) to ForSale/landforsale.dat when the client loads it.
 local api = require("api")
 local logbook = require("PlayerDB/features/forsale/logbook")

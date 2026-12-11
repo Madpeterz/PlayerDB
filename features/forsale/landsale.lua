@@ -18,13 +18,15 @@ local zonecoords = require("PlayerDB/features/forsale/zonecoords")
 -- ForSale/landforsale.dat gets one slim entry per listing: kind, size, price_gold, seller, sextant (the
 -- zone fields are only used in memory, to sort and convert). Only a burst of FULL_BURST_EVENTS or more
 -- is written, and it replaces the whole list; a smaller burst (an update of some zone groups) is not
--- written, so the file always holds one whole list from one load.
+-- written, so the file always holds one whole list from one load, and says so with update = "full"
+-- (the site then takes plots missing from it as sold or withdrawn).
 local landsale = {}
 
 local FORSALE_DIR = "PlayerDB/ForSale/"
 local LISTINGS_PATH = FORSALE_DIR .. "landforsale.dat"
--- a raw row saved when the client's rows lack the zone fields, to see what it sends instead
-local RAW_SAMPLE_PATH = FORSALE_DIR .. "landforsale_rawsample.dat"
+-- a raw row saved when the client's rows lack the zone fields, to see what it sends instead; outside
+-- ForSale/ so the sync app doesn't send it to the site as a board (still emptied by a reset)
+local RAW_SAMPLE_PATH = "PlayerDB/landforsale_rawsample.dat"
 
 -- events closer together than this are one burst
 local BURST_MS = 2000
@@ -229,6 +231,8 @@ local function saveBurst(done)
 	datafiles.Write(FORSALE_DIR, LISTINGS_PATH, {
 		time = clock.NowText(),
 		addon_version = addoninfo.version,
+		-- the whole board: the site clears plots that aren't in it
+		update = "full",
 		events = done.events,
 		count = #out,
 		listings = out,

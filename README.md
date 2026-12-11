@@ -32,9 +32,9 @@ The addon writes into its own folder:
 
 | Folder | Contents |
 | --- | --- |
-| `Players/` | Player entries |
+| `Players/` | Player entries: `last_seen` is the latest sighting (chat included), `info_seen` when their guild, faction and class were last read |
 | `Regrades/` | Regrade entries |
-| `ForSale/` | `events.dat`, raw house sale events; `landforsale.dat`, the Land For Sale list: one entry per plot with `kind` (building), `size` in metres, `price_gold`, `seller` and `sextant` |
+| `ForSale/` | `landforsale.dat`, the Land For Sale list (always the whole board, marked `update = "full"`): one entry per plot with `kind` (building), `size` in metres, `price_gold`, `seller` and `sextant`. Raw house sale events go to `forsale_events.dat` in the addon folder, outside `ForSale/`, so the sync app doesn't upload them |
 | `Inventory/` | One inventory snapshot per character |
 | `Demos/` | `request.dat` and `location.dat`, the hand-over to the sync app; `target.dat`, the house you last targeted |
 | `Houses/` | One file per located building, `<sextant hash>_<owner>.dat`, holding `sextent`, `buildingname` and `ownername` |

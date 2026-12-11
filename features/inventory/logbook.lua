@@ -38,10 +38,11 @@ local function readInventory()
 	return items, count
 end
 
+-- nil while the game gives no name (still loading in)
 local function characterName()
 	local name = safeCall(function() return api.Unit:UnitName("player") end)
 	if type(name) ~= "string" or name == "" then
-		return "unknown"
+		return nil
 	end
 	return name
 end
@@ -51,9 +52,14 @@ local function characterPath(name)
 	return INVENTORY_DIR .. string.gsub(string.lower(name), "[^%w]", "_") .. ".dat"
 end
 
--- Reads the inventory and saves the merged list. Returns a summary { items } for the icon tooltip.
+-- Reads the inventory and saves the merged list. Returns a summary { items } for the icon tooltip,
+-- or nil when there's no character name yet (nothing saved: an "unknown" snapshot would replace
+-- the real one on the site).
 function logbook.Scan()
 	local name = characterName()
+	if name == nil then
+		return nil
+	end
 	local items, count = readInventory()
 	datafiles.Write(INVENTORY_DIR, characterPath(name), {
 		character = name,

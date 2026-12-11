@@ -419,6 +419,8 @@ local function recordUnit(unit, batch)
 			heir_level = heirLevel or "0",
 			first_seen = seen,
 			last_seen = seen,
+			-- when guild, faction, class... were read; chat moves last_seen alone (MarkSeen)
+			info_seen = seen,
 			addon_version = addoninfo.version,
 		}
 		setGuildBuff(entry, guild, guildBuff)
@@ -471,6 +473,7 @@ local function recordUnit(unit, batch)
 	existing.stats = nil
 	setGuildBuff(existing, guild, guildBuff)
 	existing.last_seen = seen
+	existing.info_seen = seen
 	existing.addon_version = addoninfo.version
 
 	if #changes > 0 then
@@ -675,7 +678,9 @@ end
 
 -- Moves last_seen forward for players seen chatting. seen maps name => timestamp text (when
 -- their line came in). Chat only gives a name, so players not logged yet are skipped and left
--- for a target or raid scan to add with their details. Returns how many entries were updated.
+-- for a target or raid scan to add with their details. info_seen stays as it was: the guild and
+-- the rest weren't read again, and the site must not take them as newer than another's sighting
+-- (an entry from before 3.3.0 gets its last_seen as info_seen first). Returns how many entries were updated.
 function logbook.MarkSeen(seen)
 	local batch = newBatch()
 	local updated = 0
@@ -685,6 +690,9 @@ function logbook.MarkSeen(seen)
 		-- timestamps are whole-second strings, so a longer one is always later
 		if entry ~= nil and (entry.last_seen == nil
 			or #seenText > #entry.last_seen or (#seenText == #entry.last_seen and seenText > entry.last_seen)) then
+			if entry.info_seen == nil then
+				entry.info_seen = entry.last_seen
+			end
 			entry.last_seen = seenText
 			batch.dirty[path] = true
 			updated = updated + 1

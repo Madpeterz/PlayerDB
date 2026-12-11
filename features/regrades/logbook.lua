@@ -11,7 +11,7 @@ local COUNT_PATH = REGRADES_DIR .. "_count.dat"
 local ERRORS_PATH = "PlayerDB/regrade_errors.dat"
 local MAX_ERRORS = 20
 -- dev: every GRADE_ENCHANT_BROADCAST received, with what happened to it (newest TRACE_MAX kept)
-local TRACE = true
+local TRACE = false
 local TRACE_PATH = "PlayerDB/regrade_trace.dat"
 local TRACE_MAX = 20
 
@@ -163,15 +163,22 @@ end
 -- Public
 -- ---------------------------------------------------------------------------
 
--- the same broadcast can arrive twice; an identical entry within the same second is that repeat
+-- your own regrade can come as both GRADE_ENCHANT_RESULT ("self") and a broadcast, a moment apart
+local CROSS_SOURCE_SECONDS = 10
+
+-- The same regrade seen again: an identical entry within the same second (a repeated broadcast),
+-- or within CROSS_SOURCE_SECONDS from the other source (your own regrade, also broadcast).
 local function isDuplicate(list, entry)
+	local time = tonumber(entry.time) or 0
 	for i = #list, 1, -1 do
 		local other = list[i]
-		if other.time ~= entry.time then
+		local otherTime = tonumber(other.time) or 0
+		if otherTime < time - CROSS_SOURCE_SECONDS then
 			return false
 		end
 		if other.character == entry.character and other.result == entry.result and other.item == entry.item
-			and other.old_grade_id == entry.old_grade_id and other.new_grade_id == entry.new_grade_id then
+			and other.old_grade_id == entry.old_grade_id and other.new_grade_id == entry.new_grade_id
+			and (other.time == entry.time or (other.source ~= entry.source and math.abs(otherTime - time) <= CROSS_SOURCE_SECONDS)) then
 			return true
 		end
 	end

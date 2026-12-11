@@ -11,6 +11,11 @@ local state = {
 	lastReturnedTimestamp = nil,
 }
 
+-- frame times add up a little faster than real time, and the game's time only replaces the kept
+-- one when it moves past it: so the kept time is never let run more than this far ahead of the
+-- game's last value (seconds), or a timestamp could drift into the future
+local MAX_AHEAD_SECONDS = 120
+
 local function localTime()
 	local ok, value = pcall(function()
 		return api.Time:GetLocalTime()
@@ -46,6 +51,10 @@ function clock.Advance(dt)
 	end
 	if state.lastReturnedTimestamp ~= nil and deltaMsec > 0 then
 		state.lastReturnedTimestamp = state.lastReturnedTimestamp + (deltaMsec / 1000)
+		local cap = state.lastKnownLocalTime and state.lastKnownLocalTime + MAX_AHEAD_SECONDS
+		if cap ~= nil and state.lastReturnedTimestamp > cap then
+			state.lastReturnedTimestamp = cap
+		end
 	end
 end
 

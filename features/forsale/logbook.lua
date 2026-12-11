@@ -8,7 +8,9 @@ local clock = require("PlayerDB/clock")
 local logbook = {}
 
 local FORSALE_DIR = "PlayerDB/ForSale/"
-local EVENTS_PATH = FORSALE_DIR .. "events.dat"
+-- outside ForSale/, so the sync app doesn't send it to the site as a board; still in ForSale's
+-- index (datafiles), so a reset empties it
+local EVENTS_PATH = "PlayerDB/forsale_events.dat"
 -- newest entries kept
 local MAX_EVENTS = 200
 -- how deep table arguments are copied
