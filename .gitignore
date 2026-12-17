@@ -2,6 +2,7 @@ __pycache__/
 
 # logged data written by the addon (the empty.keep files stay tracked)
 Players/*.dat
+Activity/*.dat
 Regrades/*.dat
 ForSale/*.dat
 Inventory/*.dat

@@ -11,7 +11,7 @@ Each feature can be switched on or off from the addon manager's settings button.
 
 | Feature | Default | What it does |
 | --- | --- | --- |
-| Players | on | Logs targeted players, raid/party members in range, and your own character (self is logged every 3 minutes). With the [ChatBus](https://github.com/Madpeterz/ChatBus) addon installed, anyone already logged who talks in chat gets their last seen time updated (written every 5 seconds); without it chat is not watched. |
+| Players | on | Logs targeted players, raid/party members in range, and your own character (self is logged every 3 minutes). Each player has two entries: their info (guild, family, faction, class, gear score, levels), rewritten only when it changes, and their activity (when they were last seen), updated on every sighting: targeting, raid scans, your own 3-minute self log, regrades, and chat. Chat needs the [ChatBus](https://github.com/Madpeterz/ChatBus) addon; without it chat is not watched. Chat and regrade sightings are written every 5 seconds. |
 | Regrades | on | Logs every regrade broadcast, with a status light for losses. |
 | ForSale | on | Logs house sale events (listing, cancelling, buying, sold), raw for now. Also saves the Land For Sale list: every plot's building, size, price, seller and sextant, read from the list the client loads when you open the Land For Sale window (the first open after a client start sends the whole list). |
 | Inventory | off | Saves a snapshot of what your character carries shortly after load, then every 30 minutes. Click the icon to scan right away. |
@@ -32,7 +32,8 @@ The addon writes into its own folder:
 
 | Folder | Contents |
 | --- | --- |
-| `Players/` | Player entries: `last_seen` is the latest sighting (chat included), `info_seen` when their guild, faction and class were last read |
+| `Players/` | Player info entries: guild, family, faction, side, class, gear score, levels and guild buff, plus `first_seen` and `info_seen` (when any of it last changed). Only rewritten when something changes |
+| `Activity/` | Player activity entries, one per player: `name`, `last_seen` and `source` (`target`, `raid`, `self`, `regrade` or `chat`, whatever saw them last). Same file split as `Players/` (first two letters of the name) |
 | `Regrades/` | Regrade entries |
 | `ForSale/` | `landforsale.dat`, the Land For Sale list (always the whole board, marked `update = "full"`): one entry per plot with `kind` (building), `size` in metres, `price_gold`, `seller` and `sextant`. Raw house sale events go to `forsale_events.dat` in the addon folder, outside `ForSale/`, so the sync app doesn't upload them |
 | `Inventory/` | One inventory snapshot per character |

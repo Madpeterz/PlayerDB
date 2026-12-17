@@ -2,7 +2,11 @@ local api = require("api")
 local addoninfo = require("PlayerDB/addoninfo")
 local datafiles = require("PlayerDB/datafiles")
 local clock = require("PlayerDB/clock")
+local activity = require("PlayerDB/features/players/activity")
 
+-- Player info: guild, family, faction, class, gear score, levels and guild buff, one entry per
+-- player in Players/. An entry is only rewritten when one of those changes (info_seen says when);
+-- every sighting goes to Activity/ instead (activity.lua), so being seen never rewrites the info.
 local logbook = {}
 
 local PLAYERS_DIR = "PlayerDB/Players/"
@@ -276,20 +280,23 @@ local function getGuildBuff(unit)
 	return nil
 end
 
--- Sets the entry's guild buff fields: from the buff when seen, cleared when they have no guild,
--- otherwise left as they were (the buff can be missing for a moment, e.g. while loading in).
-local function setGuildBuff(entry, guild, buff)
-	if buff ~= nil then
-		entry.guild_buff = buff.id
-		entry.guild_summon = buff.summon
-		entry.guild_xp = buff.xp
-		entry.guild_loot = buff.loot
-	elseif guild == nil then
-		entry.guild_buff = nil
-		entry.guild_summon = nil
-		entry.guild_xp = nil
-		entry.guild_loot = nil
+-- Compares two stored values; numbers and numeric strings with the same text count as equal.
+local function sameValue(a, b)
+	if a == nil or b == nil then
+		return a == b
 	end
+	return tostring(a) == tostring(b)
+end
+
+-- The guild buff fields an entry should hold: from the buff when seen, none when they have no
+-- guild, otherwise nil (keep what is stored: the buff can be missing for a moment, e.g. while loading in).
+local function guildBuffFields(guild, buff)
+	if buff ~= nil then
+		return { guild_buff = buff.id, guild_summon = buff.summon, guild_xp = buff.xp, guild_loot = buff.loot }
+	elseif guild == nil then
+		return { guild_buff = false, guild_summon = false, guild_xp = false, guild_loot = false }
+	end
+	return nil
 end
 
 local function findPlayer(log, name)
@@ -302,13 +309,9 @@ local function findPlayer(log, name)
 end
 
 -- Players are split into one file per first two letters of their name,
--- e.g. "Madpeter" -> PlayerDB/Players/ma.dat
+-- e.g. "Madpeter" -> PlayerDB/Players/ma.dat (Activity/ uses the same split)
 local function playerPath(name)
-	local prefix = string.lower(string.sub(name, 1, 2))
-	if not string.find(prefix, "^%w%w$") then
-		prefix = "_other"
-	end
-	return PLAYERS_DIR .. prefix .. ".dat"
+	return PLAYERS_DIR .. activity.FileName(name)
 end
 
 local function readList(path)
@@ -332,9 +335,10 @@ local function writeCount(count)
 end
 
 -- A batch caches the player files touched during one pass (a target change or a raid scan)
--- so each file is read and written once, and _count.dat is only updated once.
-local function newBatch()
-	return { lists = {}, dirty = {}, added = 0 }
+-- so each file is read and written once, and _count.dat is only updated once. The players it
+-- sees are collected in seen and written to Activity/ with source (activity.TARGET, ...).
+local function newBatch(source)
+	return { lists = {}, dirty = {}, added = 0, seen = {}, source = source }
 end
 
 local function batchList(batch, path)
@@ -351,6 +355,7 @@ local function flushBatch(batch)
 	for path in pairs(batch.dirty) do
 		datafiles.Write(PLAYERS_DIR, path, batch.lists[path])
 	end
+	activity.Record(batch.seen)
 	if batch.added == 0 then
 		return 0
 	end
@@ -401,9 +406,10 @@ local function recordUnit(unit, batch)
 		.. "' level '" .. tostring(level) .. "' heir '" .. tostring(heirLevel) .. "' family '" .. tostring(family)
 		.. "' guild buff '" .. tostring(guildBuff and guildBuff.id) .. "'")
 
+	activity.Add(batch.seen, name, seen, batch.source)
+
 	local path = playerPath(name)
 	local log = batchList(batch, path)
-	batch.dirty[path] = true
 
 	local existing = findPlayer(log, name)
 	if existing == nil then
@@ -418,13 +424,18 @@ local function recordUnit(unit, batch)
 			level = level,
 			heir_level = heirLevel or "0",
 			first_seen = seen,
-			last_seen = seen,
-			-- when guild, faction, class... were read; chat moves last_seen alone (MarkSeen)
+			-- when the info below last changed; sightings are in Activity/
 			info_seen = seen,
 			addon_version = addoninfo.version,
 		}
-		setGuildBuff(entry, guild, guildBuff)
+		local buffFields = guildBuffFields(guild, guildBuff)
+		if buffFields ~= nil then
+			for key, value in pairs(buffFields) do
+				entry[key] = value or nil
+			end
+		end
 		log[#log + 1] = entry
+		batch.dirty[path] = true
 		batch.added = batch.added + 1
 		logbook.Chat(11, "[PlayerDB] New player " .. name
 			.. " <" .. tostring(guild or "no guild") .. "> (" .. tostring(faction or "unknown")
@@ -433,48 +444,62 @@ local function recordUnit(unit, batch)
 		return
 	end
 
+	local changed = false
+	local function set(key, value)
+		if not sameValue(existing[key], value) then
+			existing[key] = value
+			changed = true
+		end
+	end
+
 	local changes = {}
-	if guild ~= existing.guild then
+	if not sameValue(guild, existing.guild) then
 		changes[#changes + 1] = "guild " .. tostring(existing.guild or "none") .. " -> " .. tostring(guild or "none")
-		existing.guild = guild
 	end
-	if faction ~= nil and faction ~= existing.faction then
+	set("guild", guild)
+	if faction ~= nil and not sameValue(faction, existing.faction) then
 		changes[#changes + 1] = "faction " .. tostring(existing.faction or "unknown") .. " -> " .. faction
-		existing.faction = faction
+		set("faction", faction)
 	end
-	if side ~= nil and side ~= existing.side then
+	if side ~= nil and not sameValue(side, existing.side) then
 		if existing.side ~= nil then
 			changes[#changes + 1] = "side " .. existing.side .. " -> " .. side
 		end
-		existing.side = side
+		set("side", side)
 	end
-	-- class (skillset swaps), gear score and levels change often, update silently
+	-- class (skillset swaps), gear score and levels change often, update silently;
+	-- a value that couldn't be read keeps what was stored
 	if class ~= nil then
-		existing.class = class
+		set("class", class)
 	end
 	if gearScore ~= nil then
-		existing.gear_score = gearScore
+		set("gear_score", gearScore)
 	end
 	if level ~= nil then
-		existing.level = level
+		set("level", level)
 	end
-	if heirLevel ~= nil then
-		existing.heir_level = heirLevel
-	elseif existing.heir_level == nil then
-		existing.heir_level = "0"
-	end
+	set("heir_level", heirLevel or existing.heir_level or "0")
 	-- seen on raid members only: a target without one keeps what was seen before
 	if family ~= nil then
-		existing.family = family
+		set("family", family)
 	end
-	-- stats were logged by 1.1.0, no longer kept
-	existing.max_health = nil
-	existing.max_mana = nil
-	existing.stats = nil
-	setGuildBuff(existing, guild, guildBuff)
-	existing.last_seen = seen
-	existing.info_seen = seen
-	existing.addon_version = addoninfo.version
+	local buffFields = guildBuffFields(guild, guildBuff)
+	if buffFields ~= nil then
+		for key, value in pairs(buffFields) do
+			set(key, value or nil)
+		end
+	end
+	-- no longer kept: stats (logged by 1.1.0) and last_seen (in Activity/ since 4.0.0)
+	set("max_health", nil)
+	set("max_mana", nil)
+	set("stats", nil)
+	set("last_seen", nil)
+
+	if changed then
+		existing.info_seen = seen
+		existing.addon_version = addoninfo.version
+		batch.dirty[path] = true
+	end
 
 	if #changes > 0 then
 		logbook.Chat(3, "[PlayerDB] " .. name .. " changed: " .. table.concat(changes, ", "))
@@ -614,7 +639,7 @@ local function dumpRaid(selfId)
 end
 
 function logbook.LogTarget()
-	local batch = newBatch()
+	local batch = newBatch(activity.TARGET)
 	recordUnit("target", batch)
 	reportCount(flushBatch(batch))
 	if DUMP_TARGET then
@@ -624,7 +649,7 @@ end
 
 -- Logs your own character, so your entry stays current like any other player.
 function logbook.LogSelf()
-	local batch = newBatch()
+	local batch = newBatch(activity.SELF)
 	recordUnit("player", batch)
 	reportCount(flushBatch(batch))
 end
@@ -648,7 +673,7 @@ end
 -- Returns how many other members are in the team (in range or not), 0 when not in one.
 function logbook.ScanRaid()
 	local selfId = api.Unit:GetUnitId("player")
-	local batch = newBatch()
+	local batch = newBatch(activity.RAID)
 	local members = 0
 	local scanned = 0
 	for i = 1, MAX_TEAM_MEMBERS do
@@ -676,36 +701,9 @@ function logbook.ScanRaid()
 	return members
 end
 
--- Moves last_seen forward for players seen chatting. seen maps name => timestamp text (when
--- their line came in). Chat only gives a name, so players not logged yet are skipped and left
--- for a target or raid scan to add with their details. info_seen stays as it was: the guild and
--- the rest weren't read again, and the site must not take them as newer than another's sighting
--- (an entry from before 3.3.0 gets its last_seen as info_seen first). Returns how many entries were updated.
-function logbook.MarkSeen(seen)
-	local batch = newBatch()
-	local updated = 0
-	for name, seenText in pairs(seen) do
-		local path = playerPath(name)
-		local entry = findPlayer(batchList(batch, path), name)
-		-- timestamps are whole-second strings, so a longer one is always later
-		if entry ~= nil and (entry.last_seen == nil
-			or #seenText > #entry.last_seen or (#seenText == #entry.last_seen and seenText > entry.last_seen)) then
-			if entry.info_seen == nil then
-				entry.info_seen = entry.last_seen
-			end
-			entry.last_seen = seenText
-			batch.dirty[path] = true
-			updated = updated + 1
-		end
-	end
-	flushBatch(batch)
-	debugLog("chat marked " .. updated .. " players seen")
-	return updated
-end
-
--- Empties every player file and zeroes the count. Returns how many files were emptied.
+-- Empties every player and activity file and zeroes the count. Returns how many files were emptied.
 function logbook.ResetData()
-	local emptied = datafiles.Reset(PLAYERS_DIR)
+	local emptied = datafiles.Reset(PLAYERS_DIR) + activity.ResetData()
 	writeCount(0)
 	return emptied
 end

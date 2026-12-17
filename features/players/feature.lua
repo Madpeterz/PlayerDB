@@ -1,6 +1,8 @@
--- Players: logs targeted players, raid/party members in range, and your own character.
+-- Players: logs targeted players, raid/party members in range, and your own character (info to
+-- Players/, sightings to Activity/), plus sightings from chat and regrades.
 local api = require("api")
 local logbook = require("PlayerDB/features/players/logbook")
+local activity = require("PlayerDB/features/players/activity")
 local statusdots = require("PlayerDB/features/players/statusdots")
 local clock = require("PlayerDB/clock")
 
@@ -85,55 +87,59 @@ local function queueSelfLog(chainId, delay)
 	end)
 end
 
--- Chat activity: anyone already logged who speaks in chat gets their last_seen moved forward.
--- Chat comes through the ChatBus addon, which shares CHAT_MESSAGE between addons (api.On keeps
--- one callback per event across all addons). Without ChatBus chat is not watched at all, so
--- PlayerDB never takes CHAT_MESSAGE away from another addon.
-local CHAT_BUS_KEY = "PlayerDB"
--- names are collected and written in one go, so busy chat costs one pass over the files
-local CHAT_FLUSH_DELAY_MS = 5 * 1000
-local chatBus = nil -- the ChatBus module while registered with it
-local chatSeen = {} -- name => last_seen text, waiting for the next flush
-local chatSeenCount = 0 -- names in chatSeen (the sandbox has no next())
-local chatFlushPending = false
+-- Sightings that come with a name only (chat, regrades) are collected and written to Activity/ in
+-- one go, so busy chat costs one pass over the files. They never touch the info in Players/.
+local ACTIVITY_FLUSH_DELAY_MS = 5 * 1000
+local pendingSeen = {} -- name => { time, source }, waiting for the next flush
+local pendingCount = 0 -- names in pendingSeen (the sandbox has no next())
+local activityFlushPending = false
 
-local function flushChatSeen()
-	if chatSeenCount == 0 then
+local function flushActivity()
+	if pendingCount == 0 then
 		return
 	end
-	local seen = chatSeen
-	chatSeen = {}
-	chatSeenCount = 0
+	local seen = pendingSeen
+	pendingSeen = {}
+	pendingCount = 0
 	runSafe(function()
-		logbook.MarkSeen(seen)
+		activity.Record(seen)
 	end)
 end
 
-local function queueChatFlush()
-	if chatFlushPending then
+local function queueActivityFlush()
+	if activityFlushPending then
 		return
 	end
-	chatFlushPending = true
-	api:DoIn(CHAT_FLUSH_DELAY_MS, function()
-		chatFlushPending = false
-		flushChatSeen()
+	activityFlushPending = true
+	api:DoIn(ACTIVITY_FLUSH_DELAY_MS, function()
+		activityFlushPending = false
+		flushActivity()
 	end)
 end
 
--- ChatBus listener: the CHAT_MESSAGE arguments
-local function onChat(channelId, unit, isHostile, speakerName, message)
-	if not enabled or type(speakerName) ~= "string" or speakerName == "" then
+local function noteSeen(name, source)
+	if not enabled or type(name) ~= "string" or name == "" then
 		return
 	end
 	local seen = clock.NowText()
 	if seen == nil then
 		return
 	end
-	if chatSeen[speakerName] == nil then
-		chatSeenCount = chatSeenCount + 1
+	if activity.Add(pendingSeen, name, seen, source) then
+		pendingCount = pendingCount + 1
 	end
-	chatSeen[speakerName] = seen
-	queueChatFlush()
+	queueActivityFlush()
+end
+
+-- Chat comes through the ChatBus addon, which shares CHAT_MESSAGE between addons (api.On keeps
+-- one callback per event across all addons). Without ChatBus chat is not watched at all, so
+-- PlayerDB never takes CHAT_MESSAGE away from another addon.
+local CHAT_BUS_KEY = "PlayerDB"
+local chatBus = nil -- the ChatBus module while registered with it
+
+-- ChatBus listener: the CHAT_MESSAGE arguments
+local function onChat(channelId, unit, isHostile, speakerName, message)
+	noteSeen(speakerName, activity.CHAT)
 end
 
 local function startChatWatch()
@@ -155,8 +161,6 @@ local function stopChatWatch()
 		pcall(chatBus.Unregister, CHAT_BUS_KEY)
 		chatBus = nil
 	end
-	-- write out what was collected so far instead of losing it
-	flushChatSeen()
 end
 
 -- empties this feature's logged data
@@ -186,6 +190,8 @@ function feature.Disable()
 	selfLogId = selfLogId + 1
 	raidRescanId = raidRescanId + 1
 	runSafe(stopChatWatch)
+	-- write out the sightings collected so far instead of losing them
+	flushActivity()
 	runSafe(statusdots.Free)
 end
 
@@ -204,6 +210,11 @@ function feature.OnTeamMembersChanged()
 		return
 	end
 	queueRaidScan()
+end
+
+-- GRADE_ENCHANT_BROADCAST / GRADE_ENCHANT_RESULT: whoever regraded was just seen
+function feature.OnRegrade(characterName)
+	noteSeen(characterName, activity.REGRADE)
 end
 
 return feature

@@ -12,7 +12,7 @@ local sound = require("PlayerDB/sound")
 local PlayerDB = {
 	name = "PlayerDB",
 	author = "Madpeter",
-	version = "3.3.0",
+	version = "4.0.0",
 	desc = "Logs players, regrades, inventory, houses"
 }
 -- stamped on every logged entry as addon_version
@@ -125,10 +125,16 @@ local function OnLoad()
 			runSafe(function()
 				regrades.OnGradeEnchantBroadcast(characterName, resultCode, itemLink, oldGrade, newGrade)
 			end)
+			runSafe(function()
+				players.OnRegrade(characterName)
+			end)
 		elseif event == "GRADE_ENCHANT_RESULT" then
 			local resultCode, itemLink, oldGrade, newGrade = ...
 			runSafe(function()
 				regrades.OnGradeEnchantResult(resultCode, itemLink, oldGrade, newGrade)
+			end)
+			runSafe(function()
+				players.OnRegrade(api.Unit:UnitName("player"))
 			end)
 		elseif event == "RESIDENT_HOUSING_TRADE_LIST" then
 			local a1, a2, a3, a4, a5, a6, a7, a8 = ...
