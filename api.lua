@@ -1,40 +1,69 @@
+-- api.new.lua: api.lua plus what APIUpdater's in-game experiments found (2026-12-13):
+-- probes of guessed names, widget and window scans, and camera / mouse tests.
+-- Additions are marked "found in game by APIUpdater, 2026-12-13". Parameter lists of found functions are
+-- unknown unless stated.
+--
+-- Sandbox notes:
+--   getmetatable exists but returns nil for everything (even getmetatable("")), so
+--   metatables cannot be read and api namespaces / widgets cannot be listed with pairs:
+--   names can only be found by trying them.
+--   There is no _G: a global can only be reached by writing its name in the source.
+--
+-- [APIUpdater:begin sandbox]
+-- Lua builtins seen by addons, probed 2026-12-13 00:12:
+--   available: getmetatable, ipairs, math, pairs, pcall, print, require, string, string.dump,
+--     string.format, string.gsub, table, table.concat, table.sort, tonumber, tostring, type, unpack,
+--     xpcall
+--   missing:   _G, _VERSION, assert, bit, collectgarbage, coroutine, debug, dofile, error, gcinfo,
+--     getfenv, io, io.open, jit, load, loadfile, loadstring, module, newproxy, next, os, os.clock,
+--     os.date, os.time, package, rawequal, rawget, rawset, select, setfenv, setmetatable
+-- [APIUpdater:end sandbox]
+
 -- GLOBALS
 -- These are all provided in the environment you'll be using.
 ADDON = {
     -- Use this to get any of the windows defined in UIC below!
     -- GetContent(UIC)
+    -- Returns the game's own window as a widget table (see "Game windows" near the end):
+    -- its child widgets and the game's UI functions for it are plain keys on it.
+    -- Scanning ids 0-2000 and 8000-12000 only found UIC values (the game windows section
+    -- lists which); nothing else, e.g. no quest window.
     GetContent = {},
     -- RegisterContentWidget(UIC, widget)
-    RegisterContentWidget = {},
+    RegisterContentWidget = {}, -- [APIUpdater] missing in game (2026-12-13 00:12)
     -- ShowContent(UIC, show (boolean))
     ShowContent = {},
     -- RegisterContentTriggerFunc(UIC, ToggleFunction)
     -- Calls ToggleFunction with true/false when ShowContent is called.
-    RegisterContentTriggerFunc = {}
+    RegisterContentTriggerFunc = {}, -- [APIUpdater] missing in game (2026-12-13 00:12)
+    -- ToggleContent(UIC) (found in game by APIUpdater, 2026-12-13; parameters unconfirmed)
+    ToggleContent = {},
+    -- GetAddonInfos() (found in game by APIUpdater, 2026-12-13; return value unconfirmed)
+    GetAddonInfos = {}
 }
 UIC = {
-    DEV_WINDOW = 0,
-    ABILITY_CHANGE = 0,
-    CHARACTER_INFO = 0,
-    AUTH_MSG_WND = 0,
-    BUBBLE_ACTION_BAR = 0,
-    BAG = 0,
-    DEATH_AND_RESURRECTION_WND = 0,
-    OPTION_FRAME = 0,
-    SYSTEM_CONFIG_FRAME = 0,
-    GAME_EXIT_FRAME = 0,
-    SLAVE_EQUIPMENT = 0,
-    PLAYER_UNITFRAME = 0,
-    TARGET_UNITFRAME = 0,
-    RAID_COMMAND_MESSAGE = 0,
-    COMBAT_TEXT_FRAME = 0,
-    TARGET_OF_TARGET_FRAME = 0,
-    WATCH_TARGET_FRAME = 0,
-    RAID_MANAGER = 0,
-    COMMUNITY_WINDOW = 0,
-        ENCHANT_WINDOW = 0,
-        ADVENTURE_GUIDE = 0,
-        RESIDENT_GLOBAL_TRADE = 0
+    DEV_WINDOW = 48,
+    ABILITY_CHANGE = 55,
+    CHARACTER_INFO = 20,
+    AUTH_MSG_WND = 19,
+    BUBBLE_ACTION_BAR = 60,
+    BAG = 21,
+    DEATH_AND_RESURRECTION_WND = 17,
+    OPTION_FRAME = 11,
+    SYSTEM_CONFIG_FRAME = 12,
+    GAME_EXIT_FRAME = 13,
+    SLAVE_EQUIPMENT = 41,
+    PLAYER_UNITFRAME = 1,
+    TARGET_UNITFRAME = 2,
+    RAID_COMMAND_MESSAGE = 9002,
+    COMBAT_TEXT_FRAME = 9003,
+    TARGET_OF_TARGET_FRAME = 9004,
+    WATCH_TARGET_FRAME = 9005,
+    RAID_MANAGER = 9006,
+    COMMUNITY_WINDOW = 9007,
+        ENCHANT_WINDOW = 9008,
+        ADVENTURE_GUIDE = 0, -- [APIUpdater] missing in game (2026-12-13 00:12)
+        RESIDENT_GLOBAL_TRADE = 0 -- [APIUpdater] missing in game (2026-12-13 00:12)
   }
 BUTTON_BASIC = BUTTON_BASIC
 CURSOR_PATH = CURSOR_PATH
@@ -73,7 +102,26 @@ SLOT_STYLE = {
     WATERWHEEL = {}
   }
 }
-COMBAT_TEXT_COLOR = {}
+COMBAT_TEXT_COLOR = {
+    COLLISION_ME = {},
+    COLLISION_OTHER = {},
+    COMBAT_END = {},
+    COMBAT_START = {},
+    DAMAGED_SPELL = {},
+    DAMAGED_SWING = {},
+    DAMAGE_MP = {},
+    DEBUFF = {},
+    DOT = {},
+    ENERGIZE_MP = {},
+    GAIN_EXP = {},
+    GAIN_HONOR_POINT = {},
+    HEAL = {},
+    LOSE_HONOR_POINT = {},
+    MISSED = {},
+    SKILL = {},
+    SWING = {},
+    SYNERGY = {},
+}
 ConvertColor = {}
 ApplyTextColor = {}
 ApplyButtonSkin = {}
@@ -81,22 +129,41 @@ X2Util = {
     GetMyMoneyString = {},
     -- Takes x,y,z and returns screenX, screenY and distance
     -- Negative distance means the coordinate is off screen
-    ConvertWorldToScreen = {}
+    -- Distance is from the camera, so it gives the camera's heading: project points a
+    -- couple of metres east/west/north/south of the player (UnitWorldPosition); points
+    -- ahead are further away. Bearing = atan2(dEast, dNorth), where dEast = distance(east
+    -- point) - distance(west point) and dNorth likewise. Tested in game; used by
+    -- WorldSatNav/core/heading.lua. Call as X2Util:ConvertWorldToScreen(x, y, z).
+    ConvertWorldToScreen = {},
+    -- NumberToString(...) (found in game by APIUpdater, 2026-12-13; parameters unconfirmed)
+    NumberToString = {}
 }
+-- X2Player: found in game by APIUpdater, 2026-12-13. Not the object behind api.Player (it lacks
+-- api.Player's functions); none of ~80 guessed names exist apart from GetFeatureSet.
+X2Player = {
+    -- GetFeatureSet() (return value unconfirmed)
+    GetFeatureSet = {}
+}
+-- X2Hotkey: found in game by APIUpdater, 2026-12-13. No function names found yet (13 guesses tried).
+X2Hotkey = {}
 CreateItemIconButton = {}
-combatTextLocale = {}
+combatTextLocale = {
+    drawableAnchor = {},
+    fontPath = "ui/font/yoon_firedgothic_b.ttf",
+    fontSize = 60,
+}
 ParseCombatMessage = {}
 GetTextureInfo = {}
 ALIGN = {
-  LEFT = 0,
-  RIGHT = 0,
-  CENTER = 0,
-  TOP = 0,
-  BOTTOM = 0,
-  BOTTOM_RIGHT = 0,
-  BOTTOM_LEFT = 0,
+  LEFT = 3,
+  RIGHT = 5,
+  CENTER = 4,
+  TOP = 1,
+  BOTTOM = 7,
+  BOTTOM_RIGHT = 8,
+  BOTTOM_LEFT = 6,
   TOP_LEFT = 0,
-  TOP_RIGHT = 0
+  TOP_RIGHT = 2
 }
 W_MONEY = {
     -- CreateMoneyEditsWindow(id, parent, titleText)
@@ -114,7 +181,7 @@ W_CTRL = {
     -- CreateEdit(id, parent)
     CreateEdit = {},
     -- CreditMultiLineEdit(id, parent)
-    CreditMultiLineEdit = {},
+    CreditMultiLineEdit = {}, -- [APIUpdater] missing in game (2026-12-13 00:12)
     -- CreateLabel(id, parent)
     CreateLabel = {},
     -- CreateList(id, parent) 
@@ -207,76 +274,76 @@ W_ICON = {
     CreateLeaderMark = {}
 }
 EQUIP_SLOT = {
-    HEAD = 0,
-    NECK = 0,
-    CHEST = 0,
-    WAIST = 0,
-    LEGS = 0,
-    HANDS = 0,
-    FEET = 0,
-    ARMS = 0,
-    BACK = 0,
-    EAR_1 = 0,
-    EAR_2 = 0,
-    FINGER_1 = 0,
-    FINGER_2 = 0,
-    UNDERSHIRT = 0,
-    UNDERPANTS = 0,
-    MAINHAND = 0,
-    OFFHAND = 0,
-    RANGED = 0,
-    MUSICAL = 0,
-    BACKPACK = 0,
-    COSPLAY = 0,
+    HEAD = 1,
+    NECK = 2,
+    CHEST = 3,
+    WAIST = 4,
+    LEGS = 5,
+    HANDS = 6,
+    FEET = 7,
+    ARMS = 8,
+    BACK = 9,
+    EAR_1 = 10,
+    EAR_2 = 11,
+    FINGER_1 = 12,
+    FINGER_2 = 13,
+    UNDERSHIRT = 14,
+    UNDERPANTS = 15,
+    MAINHAND = 16,
+    OFFHAND = 17,
+    RANGED = 18,
+    MUSICAL = 19,
+    BACKPACK = 27,
+    COSPLAY = 28,
 }
 CHAT_MESSAGE_FILTERS = {
-    CHANNEL_INFO = 0,
-    WHISPER = 0,
-    SYSTEM = 0,
-    NOTICE = 0,
-    SAY = 0,
-    PARTY = 0,
-    RAID = 0,
-    RAID_COMMAND = 0,
-    EXPEDITION = 0,
-    FAMILY = 0,
-    FACTION = 0,
-    ZONE = 0,
-    TRADE = 0,
-    FIND_PARTY = 0,
-    TRIAL = 0,
-    RACE = 0,
-    MSG_QUEST = 0,
-    ETC_GROUP = 0,
-    LOOT_METHOD_CHANGED = 0,
-    ADDED_ITEM_SELF = 0,
-    ADDED_ITEM_TEAM = 0,
-    SELF_SKILL_INFO = 0,
-    SELF_STATUS_INFO = 0,
-    SELF_MONEY_CHANGED = 0,
-    SELF_HONOR_POINT_CHANGED = 0,
-    SELF_LIVING_POINT_CHANGED = 0,
-    SELF_CONTRIBUTION_POINT_CHANGED = 0,
-    SELF_LEADERSHIP_POINT_CHANGED = 0,
-    TRADE_STORE_MSG = 0,
-    HERO_SEASON_UPDATED = 0,
-    WEB_CAST_INFO = 0,
-    DOMINION_AND_SIEGE_INFO = 0,
-    COMMUNITY = 0,
-    BLOCK_INFO = 0,
-    FRIEND_INFO = 0,
-    FAMILY_INFO = 0,
-    COMBAT_MELEE_DAMAGE = 0,
-    COMBAT_MELEE_MISSED = 0,
-    COMBAT_SPELL_DAMAGE = 0,
-    COMBAT_SPELL_MISSED = 0,
-    COMBAT_SPELL_HEALED = 0,
-    COMBAT_SPELL_ENERGIZE = 0,
-    COMBAT_SPELL_CAST = 0,
-    COMBAT_SPELL_AURA = 0,
-    COMBAT_ENVIRONMENTAL_DMANAGE = 0,
-    COMBAT_SRC_GROUP = 0,
-    COMBAT_DST_GROUP = 0
+    CHANNEL_INFO = 14,
+    WHISPER = 3,
+    SYSTEM = 12,
+    NOTICE = 11,
+    SAY = 2,
+    PARTY = 4,
+    RAID = 5,
+    RAID_COMMAND = 58,
+    EXPEDITION = 6,
+    FAMILY = 57,
+    FACTION = 7,
+    ZONE = 8,
+    TRADE = 9,
+    FIND_PARTY = 10,
+    TRIAL = 59,
+    RACE = 60,
+    MSG_QUEST = 13,
+    ETC_GROUP = 56,
+    LOOT_METHOD_CHANGED = 39,
+    ADDED_ITEM_SELF = 36,
+    ADDED_ITEM_TEAM = 37,
+    SELF_SKILL_INFO = 34,
+    SELF_STATUS_INFO = 33,
+    SELF_MONEY_CHANGED = 40,
+    SELF_HONOR_POINT_CHANGED = 41,
+    SELF_LIVING_POINT_CHANGED = 42,
+    SELF_CONTRIBUTION_POINT_CHANGED = 43,
+    SELF_LEADERSHIP_POINT_CHANGED = 44,
+    TRADE_STORE_MSG = 51,
+    HERO_SEASON_UPDATED = 65,
+    WEB_CAST_INFO = 52,
+    DOMINION_AND_SIEGE_INFO = 50,
+    COMMUNITY = 63,
+    BLOCK_INFO = 48,
+    FRIEND_INFO = 47,
+    FAMILY_INFO = 46,
+    COMBAT_MELEE_DAMAGE = 22,
+    COMBAT_MELEE_MISSED = 23,
+    COMBAT_SPELL_DAMAGE = 25,
+    COMBAT_SPELL_MISSED = 26,
+    COMBAT_SPELL_HEALED = 27,
+    COMBAT_SPELL_ENERGIZE = 28,
+    COMBAT_SPELL_CAST = 29,
+    COMBAT_SPELL_AURA = 30,
+    COMBAT_ENVIRONMENTAL_DMANAGE = 31,
+    COMBAT_SRC_GROUP = 15,
+    COMBAT_DST_GROUP = 16
 }
 UI_EVENTS = {
     CHAT_MESSAGE = "CHAT_MESSAGE",
@@ -484,7 +551,18 @@ UI_EVENTS = {
     TARGET_CHANGED = "TARGET_CHANGED",
     TARGET_TO_TARGET_CHANGED = "TARGET_TO_TARGET_CHANGED",
     BAD_USER_LIST_UPDATE = "BAD_USER_LIST_UPDATE",
-    SET_UI_MESSAGE = "SET_UI_MESSAGE"
+    SET_UI_MESSAGE = "SET_UI_MESSAGE",
+    FACTION_RELATION_ACCEPTED = "FACTION_RELATION_ACCEPTED",
+    FACTION_RELATION_CANCELLED = "FACTION_RELATION_CANCELLED",
+    FACTION_RELATION_DECLINED = "FACTION_RELATION_DECLINED",
+    FACTION_RELATION_EXPIRED = "FACTION_RELATION_EXPIRED",
+    FACTION_RELATION_PROPOSED = "FACTION_RELATION_PROPOSED",
+    SECOND_PASSWORD_ACCOUNT_LOCKED = "SECOND_PASSWORD_ACCOUNT_LOCKED",
+    SECOND_PASSWORD_CHANGE_COMPLETED = "SECOND_PASSWORD_CHANGE_COMPLETED",
+    SECOND_PASSWORD_CHECK_COMPLETED = "SECOND_PASSWORD_CHECK_COMPLETED",
+    SECOND_PASSWORD_CHECK_OVER_FAILED = "SECOND_PASSWORD_CHECK_OVER_FAILED",
+    SECOND_PASSWORD_CLEAR_COMPLETED = "SECOND_PASSWORD_CLEAR_COMPLETED",
+    SECOND_PASSWORD_CREATION_COMPLETED = "SECOND_PASSWORD_CREATION_COMPLETED",
 }
 
 -- API
@@ -518,7 +596,7 @@ ADDON_API = {
 	-- This is the 'addons' directory at runtime
 	baseDir = "",
 	rootWindow = {},
-    timers = {}
+    timers = {} -- [APIUpdater] missing in game (2026-12-13 00:12)
 }
 
 
@@ -630,10 +708,20 @@ end
 --[[ 
     Creates a Widget bound to parent.
     Types: button, label, window, slot, checkbutton, window, textbox, message, gametooltip
+    Also created in game (found in game by APIUpdater, 2026-12-13): chatwindow, circlediagram, colorpicker,
+    cooldownbutton, cooldownconstantbutton, cooldowninventorybutton, damagedisplay, editbox,
+    editboxmultiline, emptywidget, folder, grid, line, listbox, listctrl, modelview,
+    pageable, paintcolorpicker, roadmap, slider, statusbar, tab, unitframetooltip,
+    worldmap, x2editbox.
+    Not available (returns nil): chatedit, chatmessage, colordrawable, combobox, compass,
+    drawable, dynamiclist, effectdrawable, gauge, icon, image, imagedrawable, map,
+    megaphone, minimap, navigation, ninepartdrawable, progressbar, radar, radiogroup,
+    squad, textdrawable, texture, threecolordrawable, zonemap.
+    The result is a Widget table (see "Widgets" near the end).
     @param type (string) The widget type
     @param id (string) The widget ID
     @param parent (table) The parent widget
-    @returns (table) The created widget
+    @returns (Widget) The created widget
 ]]
 function ADDON_API.Interface:CreateWidget(type, id, parent)
 end
@@ -789,6 +877,9 @@ end
 
 --[[ 
     Returns the unit world coordinates of the desired unit as x,y,z
+    x = East, y = North, z = Up, in metres (confirmed in game, found in game by APIUpdater, 2026-12-13).
+    There is no function for the direction a unit faces: use the camera heading
+    (X2Util.ConvertWorldToScreen) or the change in position while moving.
     @param unit (string) The unit identifier
     @returns (number, number, number) The world X, Y, Z coordinates
 ]]
@@ -952,6 +1043,7 @@ end
     @param unitId (number) The unit ID from an event
     @returns (number) The registered unit ID
 ]]
+---@deprecated [APIUpdater] missing in game (2026-12-13 00:12)
 function ADDON_API.Unit:RememberEventUnitId(unitId)
 end
 
@@ -1153,7 +1245,9 @@ end
 
 --[[ 
     Gets the local time of the player's computer
-    @returns (table) The local time
+    In game it returns Unix seconds as a string, e.g. "1797120722" (found in game by APIUpdater, 2026-12-13):
+    use tonumber(). os.date is missing in the sandbox.
+    @returns (string) Unix time in seconds
 ]]
 function ADDON_API.Time:GetLocalTime()
 end
@@ -1245,6 +1339,8 @@ end
 
 --[[ 
     Gets the mouse position
+    While a mouse button is held to turn the camera (left or right), the cursor is locked
+    and this value does not change (found in game by APIUpdater, 2026-12-13).
     @returns (number, number) The X and Y coordinates of the mouse
 ]]
 function ADDON_API.Input:GetMousePos()
@@ -1295,6 +1391,8 @@ end
     - TEAM_MEMBERS_CHANGED
     - UI_RELOADED
     - UPDATE_PING_INFO - Called when the map ping is moved
+    Other UI_EVENTS go through a widget instead: widget:RegisterEvent(name) and
+    widget:SetHandler("OnEvent", function(this, event, ...) end) (see "Widgets").
     @param event (string) The event name
     @param callback (function) The callback function
     @returns (nil)
@@ -1804,5 +1902,123 @@ end
 ]]
 function ADDON_API.Voice:GetTalkerList()
 end
+
+-- ======
+-- Widgets (found in game by APIUpdater, 2026-12-13)
+-- ======
+-- Everything CreateWindow / CreateEmptyWindow / CreateWidget / ADDON:GetContent returns is a
+-- Lua table holding the engine object in __this (userdata). pairs() lists only
+-- CreateChildWidget, CreateChildWidgetByType, GetParent, RegisterEvent, ReleaseHandler,
+-- SetHandler and __this; the methods below answer when called by name. Parameter lists
+-- are unconfirmed unless given.
+-- Not found on widgets (tried): GetChildren, GetChild, FindChild and other child lookups,
+-- so there is no way to walk the game's UI tree; GetParent of a game window returns a
+-- table with the window's own keys.
+
+---@class Widget
+local Widget = {}
+
+--- Engine object behind the widget.
+Widget.__this = nil
+
+--- Shows or hides the widget.
+--- @param visible (boolean)
+function Widget:Show(visible) end
+function Widget:IsVisible() end
+--- Sets width and height.
+function Widget:SetExtent(width, height) end
+function Widget:GetExtent() end
+function Widget:SetWidth(width) end
+function Widget:GetWidth() end
+function Widget:SetHeight(height) end
+function Widget:GetHeight() end
+function Widget:AddAnchor(...) end
+function Widget:RemoveAllAnchors() end
+function Widget:GetOffset() end
+function Widget:GetEffectiveOffset() end
+function Widget:SetText(text) end
+function Widget:GetText() end
+function Widget:SetAlpha(alpha) end
+function Widget:GetAlpha() end
+function Widget:SetScale(scale) end
+--- Rotation of the widget's own drawing, not of the player: a roadmap returned the
+--- string "NONE", an empty window returned nothing.
+function Widget:SetRotation(...) end
+function Widget:GetRotation() end
+function Widget:Enable(enable) end
+function Widget:IsEnabled() end
+function Widget:Clickable(clickable) end
+function Widget:EnableDrag(enable) end
+function Widget:Raise() end
+function Widget:Lower() end
+function Widget:GetId() end
+function Widget:GetParent() end
+function Widget:SetSounds(...) end
+function Widget:CreateChildWidget(...) end
+function Widget:CreateChildWidgetByType(...) end
+function Widget:CreateDrawable(...) end
+function Widget:CreateColorDrawable(...) end
+function Widget:CreateImageDrawable(...) end
+function Widget:CreateIconDrawable(...) end
+function Widget:CreateNinePartDrawable(...) end
+function Widget:CreateThreePartDrawable(...) end
+function Widget:CreateEffectDrawable(...) end
+--- Listens for a UI event (any UI_EVENTS name). Unknown names do not raise an error.
+--- Confirmed: MOUSE_DOWN fires on clicks in the world, always with argument 1 for both
+--- buttons (so it cannot tell left from right) and not for every click; no release event.
+function Widget:RegisterEvent(eventName) end
+--- e.g. widget:SetHandler("OnEvent", function(this, event, ...) end)
+function Widget:SetHandler(handlerName, fn) end
+function Widget:ReleaseHandler(handlerName) end
+
+-- Only on some types:
+--   SetInset: most text and button types (button, label, editbox, textbox, slot, ...)
+--   SetUILayer: window (and api.rootWindow)
+--   SetMapSize: roadmap
+--   AddRotation, Init: modelview
+--   style tables: style, guideTextStyle, prefixStyle (editboxes), itemStyle (listbox),
+--     titleStyle (window), icon / gradeIcon / cooltime_style (slot)
+
+-- ======
+-- Game windows (ADDON:GetContent, found in game by APIUpdater, 2026-12-13)
+-- ======
+-- Each is a Widget with the game's own UI functions and child widgets as keys. Only
+-- these UIC values returned a window; OPTION_FRAME, DEV_WINDOW, COMMUNITY_WINDOW and
+-- ENCHANT_WINDOW returned nil (perhaps until first opened). Addons can add their own
+-- keys to these tables, as one did to RAID_MANAGER.
+--   1    PLAYER_UNITFRAME     SetTarget, SetHp, SetMp, SetLevel, SetMarker, UpdateAll,
+--                             UpdateBuffDebuff, UpdateName, ... ; hpBar, mpBar, buffWindow,
+--                             debuffWindow, name, level, marker, target, party
+--   2    TARGET_UNITFRAME     as 1, plus ChangedTarget, SetGradeBg, UpdateFactionInfo, ... ;
+--                             distanceLabel, gradeStar, reputationButton
+--   12   SYSTEM_CONFIG_FRAME  game menu: SetTitle, UpdateLayout ; exitGameButton, optionButton,
+--                             selectCharacterButton, webWikiButton
+--   13   GAME_EXIT_FRAME      InitExitGame, InitSelectCharacter, InitSelectWorld, OnCloseByEsc ;
+--                             okButton, cancelButton, centerMsg
+--   17   DEATH_AND_RESURRECTION_WND  ShowDeathMode, ShowResurrectionMode ; btnGraveyard,
+--                             btnResurrection, textBox
+--   19   AUTH_MSG_WND         SetMessage ; authMessage
+--   20   CHARACTER_INFO       ShowProc ; appellationWindow, subWindow, group
+--   21   BAG                  ShowProc, TabChangedProc, Update, UpdateAt ; slots, tab,
+--                             searchEdit, sortBtn, expandBtn, lockButton
+--   41   SLAVE_EQUIPMENT      InitEquipment, GetSlaveEquipSlotInfo, SlaveEquipUpdate, ... ; equipWnd
+--   55   ABILITY_CHANGE       Reset, ShowProc ; allAbilityInfos, upperWindow, lowerWindow
+--   60   BUBBLE_ACTION_BAR    ShowBubbleActionBar, UpdateBubbleActionBar, AlignWindow, OnScale ; icons
+--   9002 RAID_COMMAND_MESSAGE OnUpdate ; bg, showingTime
+--   9003 COMBAT_TEXT_FRAME    combatTexts
+--   9004 TARGET_OF_TARGET_FRAME  as 2, plus IsTargetTargetVisible, TargetChanged, Update
+--   9005 WATCH_TARGET_FRAME   as 1, plus ChangeVisibleState, Enter, UpdateNameWidth
+--   9006 RAID_MANAGER         CheckAuthority, Refresh, ResetAllPartyVisible, ShowProc ; party,
+--                             raidOptionBtn, raidRoleBtn, rangeInviteBtn, dismissRaidBtn
+
+-- ======
+-- Not in the game (tried by APIUpdater, 2026-12-13)
+-- ======
+-- No player facing / rotation getter: about 1700 names (UnitDirection, GetPlayerRotation,
+-- GetCameraYaw, ...) on Unit, Player, Map, Interface, Input and guessed namespaces.
+-- No namespaces Camera, Movement, Character, Compass, World, Minimap, Navigation, Position.
+-- No globals among ~140 guesses besides X2Util, X2Player, X2Hotkey and ADDON: no X2Unit,
+-- X2Quest, X2Map, X2Camera, UIParent, quest notifier / tracker windows.
+-- No mouse button state on api.Input or api.Cursor (IsMouseButtonDown, IsRButtonDown, ...).
 
 return ADDON_API

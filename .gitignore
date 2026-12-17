@@ -31,3 +31,4 @@ event_trace.dat
 # dev: raw house sale events and Land For Sale row sample
 forsale_events.dat
 landforsale_rawsample.dat
+heirprobe_summary.dat

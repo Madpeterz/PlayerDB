@@ -3,6 +3,7 @@ local addoninfo = require("PlayerDB/addoninfo")
 local datafiles = require("PlayerDB/datafiles")
 local clock = require("PlayerDB/clock")
 local activity = require("PlayerDB/features/players/activity")
+local heirlevel = require("PlayerDB/features/players/heirlevel")
 
 -- Player info: guild, family, faction, class, gear score, levels and guild buff, one entry per
 -- player in Players/. An entry is only rewritten when one of those changes (info_seen says when);
@@ -391,8 +392,16 @@ local function recordUnit(unit, batch)
 	local class = getClass(unit)
 	local gearScore = getGearScore(unit, info)
 	local level = getNumberField(info, "level", 1)
-	-- 0 is a real heir level (none earned yet)
-	local heirLevel = getNumberField(info, "heirLevel", 0)
+	-- 0 is a real heir level (none earned yet). Read the way the game's target frame does
+	-- (heirlevel.lua), which works for everyone; unit info only has it for party/raid members, so it
+	-- is only used when the frame read fails
+	local heirLevel = nil
+	local okHeir, heir = pcall(heirlevel.Read, unit)
+	if okHeir and heir ~= nil then
+		heirLevel = copyPlain(heir)
+	else
+		heirLevel = getNumberField(info, "heirLevel", 0)
+	end
 	-- only party/raid members show their family
 	local family = getFamily(info)
 	local guildBuffOk, guildBuff = pcall(getGuildBuff, unit)
