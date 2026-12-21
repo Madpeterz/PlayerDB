@@ -117,18 +117,20 @@ local FACTION_SIDE = {
 	["queen's crown"]      = "West", -- Nuians
 	["crescent throne"]    = "West", -- Human
 	["andelph"]            = "West", -- Dwarves
+	["followers of twilight"] = "West",
 	-- Haranya (East)
 	["west ishvara"]       = "East", -- Harani (in-game spelling)
 	["west ishvaran"]      = "East", -- Harani (alt spelling)
 	["wandering winds"]    = "East", -- Firran
 	["repentant shadows"]  = "East", -- Warborn
+	["guardians of dawn"]  = "East",
 }
 
 -- Substring fallbacks, in case GetFactionName returns a variant spelling.
 local FACTION_SIDE_HINTS = {
 	{ "pirate", "Pirate" },
-	{ "exile", "West" }, { "queen", "West" }, { "andelph", "West" }, { "nuia", "West" },
-	{ "ishvara", "East" }, { "wandering wind", "East" }, { "repentant", "East" }, { "haranya", "East" },
+	{ "exile", "West" }, { "queen", "West" }, { "andelph", "West" }, { "nuia", "West" }, { "twilight", "West" },
+	{ "ishvara", "East" }, { "wandering wind", "East" }, { "repentant", "East" }, { "haranya", "East" }, { "guardians of dawn", "East" },
 }
 
 -- Returns "East", "West", "Pirate" or nil when the faction is unrecognised.
