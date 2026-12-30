@@ -16,6 +16,8 @@ local defaultSettings = {
 	ForSaleEnabled = true,
 	-- off until switched on in the settings window
 	InventoryEnabled = false,
+	PackRatesEnabled = false,
+	PackRatesSyncEnabled = false,
 	DemoOCREnabled = false,
 	HouseTargetEnabled = true,
 
@@ -30,6 +32,10 @@ local defaultSettings = {
 	DemoOCRIconY = 500,
 	HouseTargetIconX = 400,
 	HouseTargetIconY = 540,
+	PackRatesIconX = 400,
+	PackRatesIconY = 580,
+	-- how long one route took in the last update, for the time estimate (measured in game: just over 5 s)
+	PackRatesRouteMs = 5300,
 }
 
 -- feature id -> setting key
@@ -40,6 +46,8 @@ local FEATURE_KEYS = {
 	inventory = "InventoryEnabled",
 	demoocr = "DemoOCREnabled",
 	housetarget = "HouseTargetEnabled",
+	packrates = "PackRatesEnabled",
+	packratessync = "PackRatesSyncEnabled",
 }
 
 local function loadSettings()

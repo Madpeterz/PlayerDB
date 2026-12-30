@@ -8,6 +8,7 @@ ForSale/*.dat
 Inventory/*.dat
 Demos/*.dat
 Houses/*.dat
+packrates/*.dat
 
 # feature switches
 settings.dat

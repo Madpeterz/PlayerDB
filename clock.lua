@@ -67,4 +67,42 @@ function clock.NowText()
 	return string.format("%.0f", math.floor(now))
 end
 
+-- Exact times, as WorldSatNav keeps them (helpers/datetime.lua, GetCurrentTimestampText and
+-- TimeTextDiff). The engine's Lua numbers round like 32-bit floats, so a unix time held as a number
+-- (Now, NowText) moves in 128 s steps. GetLocalTime itself comes with every digit, so here it stays
+-- text and is never turned into one number.
+
+-- Unix seconds as text, exact to the second, or nil if the game gives no time yet.
+function clock.ExactNowText()
+	local ok, raw = pcall(function()
+		return api.Time:GetLocalTime()
+	end)
+	if ok and raw ~= nil and type(raw) ~= "number" then
+		local digits = string.match(tostring(raw), "^%s*(%d+)%.?0*%s*$")
+		if digits ~= nil then
+			-- 12 or more digits are milliseconds
+			return #digits >= 12 and string.sub(digits, 1, -4) or digits
+		end
+	end
+	return clock.NowText()
+end
+
+-- Seconds from timeText to now, or nil when either is missing. Each time is split in two so that every
+-- number stays small enough to be exact.
+function clock.SecondsSince(timeText)
+	local function split(text)
+		local digits = type(text) == "string" and string.match(text, "^%d+$") or nil
+		if digits == nil or #digits < 6 then
+			return nil
+		end
+		return tonumber(string.sub(digits, 1, -6)), tonumber(string.sub(digits, -5))
+	end
+	local nowHigh, nowLow = split(clock.ExactNowText())
+	local high, low = split(timeText)
+	if nowHigh == nil or high == nil then
+		return nil
+	end
+	return (nowHigh - high) * 100000 + (nowLow - low)
+end
+
 return clock

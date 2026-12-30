@@ -1,5 +1,5 @@
 -- PlayerDB Main Module
--- Hosts the features (players, regrades, forsale, inventory, demoocr, housetarget). One hidden event window registers every event and
+-- Hosts the features (players, regrades, forsale, inventory, demoocr, housetarget, packrates). One hidden event window registers every event and
 -- calls the features directly; switched-off features ignore them. The addon manager's settings button
 -- opens a window to switch features on and off.
 local api = require("api")
@@ -12,7 +12,7 @@ local sound = require("PlayerDB/sound")
 local PlayerDB = {
 	name = "PlayerDB",
 	author = "Madpeter",
-	version = "4.1.1",
+	version = "4.2.0",
 	desc = "Logs players, regrades, inventory, houses"
 }
 -- stamped on every logged entry as addon_version
@@ -24,9 +24,11 @@ local forsale = require("PlayerDB/features/forsale/feature")
 local inventory = require("PlayerDB/features/inventory/feature")
 local demoocr = require("PlayerDB/features/demoocr/feature")
 local housetarget = require("PlayerDB/features/housetarget/feature")
+local packrates = require("PlayerDB/features/packrates/feature")
+local packratessync = require("PlayerDB/features/packrates/requests")
 
 -- for the settings window, reset and startup line
-local FEATURES = { players, regrades, forsale, inventory, demoocr, housetarget }
+local FEATURES = { players, regrades, forsale, inventory, demoocr, housetarget, packrates, packratessync }
 
 -- house sale events, all passed to the ForSale feature as they come
 local HOUSE_SALE_EVENTS = {
@@ -141,6 +143,11 @@ local function OnLoad()
 			runSafe(function()
 				forsale.OnTradeList(a1, a2, a3, a4, a5, a6, a7, a8)
 			end)
+		elseif event == "SPECIALTY_RATIO_BETWEEN_INFO" then
+			local ratios = ...
+			runSafe(function()
+				packrates.OnRatioInfo(ratios)
+			end)
 		elseif HOUSE_SALE_EVENTS[event] then
 			local a1, a2, a3, a4, a5, a6, a7, a8 = ...
 			runSafe(function()
@@ -166,6 +173,10 @@ local function OnLoad()
 		return PlayerDB.eventWindow:RegisterEvent("RESIDENT_HOUSING_TRADE_LIST")
 	end)
 	forsale.NoteRegistration(registered, registerResult)
+	-- not in api.lua's event list either; answers PackRates' requests
+	runSafe(function()
+		PlayerDB.eventWindow:RegisterEvent("SPECIALTY_RATIO_BETWEEN_INFO")
+	end)
 
 	for _, feature in ipairs(FEATURES) do
 		if isEnabled(feature.id) then
