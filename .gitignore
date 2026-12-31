@@ -9,6 +9,7 @@ Inventory/*.dat
 Demos/*.dat
 Houses/*.dat
 packrates/*.dat
+RaidStats/*.dat
 
 # feature switches
 settings.dat

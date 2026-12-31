@@ -1,5 +1,5 @@
 -- PlayerDB Main Module
--- Hosts the features (players, regrades, forsale, inventory, demoocr, housetarget, packrates). One hidden event window registers every event and
+-- Hosts the features (players, regrades, forsale, inventory, demoocr, housetarget, packrates, raidstats). One hidden event window registers every event and
 -- calls the features directly; switched-off features ignore them. The addon manager's settings button
 -- opens a window to switch features on and off.
 local api = require("api")
@@ -12,7 +12,7 @@ local sound = require("PlayerDB/sound")
 local PlayerDB = {
 	name = "PlayerDB",
 	author = "Madpeter",
-	version = "4.2.0",
+	version = "4.3.0",
 	desc = "Logs players, regrades, inventory, houses"
 }
 -- stamped on every logged entry as addon_version
@@ -26,9 +26,10 @@ local demoocr = require("PlayerDB/features/demoocr/feature")
 local housetarget = require("PlayerDB/features/housetarget/feature")
 local packrates = require("PlayerDB/features/packrates/feature")
 local packratessync = require("PlayerDB/features/packrates/requests")
+local raidstats = require("PlayerDB/features/raidstats/feature")
 
 -- for the settings window, reset and startup line
-local FEATURES = { players, regrades, forsale, inventory, demoocr, housetarget, packrates, packratessync }
+local FEATURES = { players, regrades, forsale, inventory, demoocr, housetarget, packrates, packratessync, raidstats }
 
 -- house sale events, all passed to the ForSale feature as they come
 local HOUSE_SALE_EVENTS = {
@@ -122,6 +123,7 @@ local function OnLoad()
 			runSafe(housetarget.OnTargetChanged)
 		elseif event == "TEAM_MEMBERS_CHANGED" then
 			runSafe(players.OnTeamMembersChanged)
+			runSafe(raidstats.OnTeamMembersChanged)
 		elseif event == "GRADE_ENCHANT_BROADCAST" then
 			local characterName, resultCode, itemLink, oldGrade, newGrade = ...
 			runSafe(function()

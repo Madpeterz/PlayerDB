@@ -19,6 +19,7 @@ local defaultSettings = {
 	PackRatesEnabled = false,
 	PackRatesSyncEnabled = false,
 	DemoOCREnabled = false,
+	RaidStatsEnabled = false,
 	HouseTargetEnabled = true,
 
 	-- status dot positions
@@ -48,6 +49,7 @@ local FEATURE_KEYS = {
 	housetarget = "HouseTargetEnabled",
 	packrates = "PackRatesEnabled",
 	packratessync = "PackRatesSyncEnabled",
+	raidstats = "RaidStatsEnabled",
 }
 
 local function loadSettings()
